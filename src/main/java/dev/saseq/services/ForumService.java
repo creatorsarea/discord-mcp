@@ -6,10 +6,13 @@ import net.dv8tion.jda.api.entities.channel.attribute.IPostContainer;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.forums.BaseForumTag;
 import net.dv8tion.jda.api.entities.channel.forums.ForumPost;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
+import net.dv8tion.jda.api.entities.channel.forums.ForumTagData;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTagSnowflake;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
 import net.dv8tion.jda.api.utils.messages.MessageCreateData;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -197,6 +200,84 @@ public class ForumService {
                                 + (t.isModerated() ? " [moderated]" : "")
                                 + (t.getEmoji() != null ? " " + t.getEmoji().getFormatted() : ""))
                         .collect(Collectors.joining("\n"));
+    }
+
+    private ForumTag resolveForumTag(ForumChannel forum, String tagId) {
+        if (tagId == null || tagId.isEmpty()) throw new IllegalArgumentException("tagId cannot be null");
+        return forum.getAvailableTags().stream()
+                .filter(t -> t.getId().equals(tagId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Tag not found by tagId on this forum"));
+    }
+
+    private List<BaseForumTag> currentTags(ForumChannel forum) {
+        return new ArrayList<>(forum.getAvailableTags());
+    }
+
+    private void saveTags(ForumChannel forum, List<BaseForumTag> tags, String reason) {
+        var manager = forum.getManager().setAvailableTags(tags);
+        if (reason != null && !reason.isEmpty()) manager.reason(reason);
+        manager.complete();
+    }
+
+    @Tool(name = "create_forum_tag", description = "Add a new available tag to a forum channel (max 20 tags per forum)")
+    public String createForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                                 @ToolParam(description = "Forum channel ID") String channelId,
+                                 @ToolParam(description = "Tag name (1-20 characters)") String name,
+                                 @ToolParam(description = "Emoji: a unicode emoji or a custom emoji as <:name:id>", required = false) String emoji,
+                                 @ToolParam(description = "Whether only moderators can apply this tag (true/false)", required = false) String moderated,
+                                 @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        if (name == null || name.isEmpty()) throw new IllegalArgumentException("name cannot be null");
+        ForumTagData tag = new ForumTagData(name);
+        if (emoji != null && !emoji.isEmpty()) tag.setEmoji(Emoji.fromFormatted(emoji));
+        if (moderated != null && !moderated.isEmpty()) tag.setModerated(Boolean.parseBoolean(moderated));
+        List<BaseForumTag> tags = currentTags(forum);
+        tags.add(tag);
+        saveTags(forum, tags, reason);
+        return "Created tag \"" + name + "\" on forum " + forum.getName();
+    }
+
+    @Tool(name = "edit_forum_tag", description = "Edit an available tag of a forum channel (name, emoji, moderated); posts keep the tag")
+    public String editForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                               @ToolParam(description = "Forum channel ID") String channelId,
+                               @ToolParam(description = "Tag ID (from list_forum_tags)") String tagId,
+                               @ToolParam(description = "New tag name (1-20 characters)", required = false) String name,
+                               @ToolParam(description = "New emoji: a unicode emoji or a custom emoji as <:name:id>; empty string removes it", required = false) String emoji,
+                               @ToolParam(description = "Whether only moderators can apply this tag (true/false)", required = false) String moderated,
+                               @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        ForumTag existing = resolveForumTag(forum, tagId);
+        boolean hasEditableField = (name != null && !name.isEmpty())
+                || emoji != null
+                || (moderated != null && !moderated.isEmpty());
+        if (!hasEditableField) {
+            throw new IllegalArgumentException("At least one of name, emoji or moderated must be provided");
+        }
+        ForumTagData updated = ForumTagData.from(existing);
+        if (name != null && !name.isEmpty()) updated.setName(name);
+        if (emoji != null) updated.setEmoji(emoji.isEmpty() ? null : Emoji.fromFormatted(emoji));
+        if (moderated != null && !moderated.isEmpty()) updated.setModerated(Boolean.parseBoolean(moderated));
+        List<BaseForumTag> tags = currentTags(forum);
+        tags.replaceAll(t -> t == existing ? updated : t);
+        saveTags(forum, tags, reason);
+        return "Updated tag " + existing.getName() + " (ID: " + existing.getId() + ") on forum " + forum.getName();
+    }
+
+    @Tool(name = "delete_forum_tag", description = "Remove an available tag from a forum channel; it is also removed from the posts that had it")
+    public String deleteForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                                 @ToolParam(description = "Forum channel ID") String channelId,
+                                 @ToolParam(description = "Tag ID (from list_forum_tags)") String tagId,
+                                 @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        ForumTag existing = resolveForumTag(forum, tagId);
+        List<BaseForumTag> tags = currentTags(forum);
+        tags.remove(existing);
+        saveTags(forum, tags, reason);
+        return "Deleted tag " + existing.getName() + " (ID: " + existing.getId() + ") from forum " + forum.getName();
     }
 
     @Tool(name = "create_forum_post", description = "Create a new forum post (thread) with an initial message in a forum channel")

@@ -412,6 +412,9 @@ Remote MCP Connector:
 - [`list_forum_channels`](): List all forum channels in the server
 - [`get_forum_channel_info`](): Get detailed information about a forum channel including tags and settings
 - [`list_forum_tags`](): List all available tags in a forum channel
+- [`create_forum_tag`](): Add a new available tag to a forum channel (max 20 tags per forum)
+- [`edit_forum_tag`](): Edit an available tag of a forum channel (name, emoji, moderated); posts keep the tag
+- [`delete_forum_tag`](): Remove an available tag from a forum channel; it is also removed from the posts that had it
 - [`create_forum_post`](): Create a new forum post (thread) with an initial message in a forum channel
 - [`list_forum_posts`](): List active posts (threads) in a forum channel
 - [`modify_forum_post`](): Modify a forum post: lock/unlock, archive/unarchive, pin/unpin, or change applied tags
