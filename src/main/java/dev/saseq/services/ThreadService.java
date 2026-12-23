@@ -2,6 +2,7 @@ package dev.saseq.services;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.channel.attribute.IThreadContainer;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
@@ -87,6 +88,14 @@ public class ThreadService {
                         .collect(Collectors.joining("\n")) + archivedNote;
     }
 
+    private Member retrieveOwner(ThreadChannel thread) {
+        try {
+            return thread.getGuild().retrieveMemberById(thread.getOwnerId()).complete();
+        } catch (RuntimeException e) {
+            return null; // The owner has left the server.
+        }
+    }
+
     /**
      * Retrieves detailed information about a specific thread.
      *
@@ -104,8 +113,9 @@ public class ThreadService {
             throw new IllegalArgumentException("Thread not found by threadId. If it is archived, call list_threads on its parent channel first");
         }
 
-        String owner = thread.getOwner() != null
-                ? thread.getOwner().getUser().getName() + " (ID: " + thread.getOwnerId() + ")"
+        Member ownerMember = thread.getOwner() != null ? thread.getOwner() : retrieveOwner(thread);
+        String owner = ownerMember != null
+                ? ownerMember.getUser().getName() + " (ID: " + thread.getOwnerId() + ")"
                 : "unknown (ID: " + thread.getOwnerId() + ")";
 
         return String.format(

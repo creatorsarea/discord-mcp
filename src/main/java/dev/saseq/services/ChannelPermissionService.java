@@ -73,6 +73,15 @@ public class ChannelPermissionService {
         return Permission.getPermissions(raw).stream().map(Permission::getName).collect(Collectors.joining(", "));
     }
 
+    private String resolveMemberName(PermissionOverride override) {
+        if (override.getMember() != null) return override.getMember().getUser().getName();
+        try {
+            return override.getGuild().retrieveMemberById(override.getId()).complete().getUser().getName();
+        } catch (RuntimeException e) {
+            return "Unknown Member";
+        }
+    }
+
     @Tool(name = "list_channel_permission_overwrites", description = "Returns all permission overwrites for a channel with role/member breakdown and allow/deny details")
     public String listChannelPermissionOverwrites(
             @ToolParam(description = "Discord server ID", required = false) String guildId,
@@ -87,7 +96,7 @@ public class ChannelPermissionService {
                     String type = o.isRoleOverride() ? "Role" : "Member";
                     String name = o.isRoleOverride()
                             ? (o.getRole() != null ? o.getRole().getName() : "Unknown Role")
-                            : (o.getMember() != null ? o.getMember().getUser().getName() : "Unknown Member");
+                            : resolveMemberName(o);
                     return String.format("- **%s: %s** (ID: %s)\n  • Allow: %d (%s)\n  • Deny: %d (%s)",
                             type, name, o.getId(),
                             o.getAllowedRaw(), formatPermissions(o.getAllowedRaw()),
@@ -189,7 +198,7 @@ public class ChannelPermissionService {
 
         String targetName = override.isRoleOverride()
                 ? (override.getRole() != null ? override.getRole().getName() : "Unknown Role")
-                : (override.getMember() != null ? override.getMember().getUser().getName() : "Unknown Member");
+                : resolveMemberName(override);
 
         try {
             var action = override.delete();
