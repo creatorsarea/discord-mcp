@@ -24,6 +24,18 @@ Discord by managing channels, sending messages, and retrieving server informatio
 
 ## 🔬 Installation
 
+### ► 🔐 Privileged intents
+
+These intents are enabled in the [Discord Developer Portal](https://discord.com/developers/applications) (Bot -> Privileged Gateway Intents):
+
+- **Message Content**: needed to read messages written by other users and bots. Without it, Discord returns them empty.
+- **Server Members**: optional. It is requested by default, so either enable it in the portal or set `DISCORD_SERVER_MEMBERS_INTENT=false`. Otherwise the bot cannot start.
+
+With `DISCORD_SERVER_MEMBERS_INTENT=false`, the full member list is not loaded in memory and every tool stays available. The only differences are:
+
+- `search_members` and `get_user_id_by_name` ask Discord for names that start with the search text (up to 100 results), so a text in the middle of a name is not found.
+- `get_server_info` shows the approximate member count given by Discord.
+
 ### ► 🐳 Docker Installation (Recommended)
 
 > [!NOTE]
@@ -33,6 +45,7 @@ Discord by managing channels, sending messages, and retrieving server informatio
 ```bash
 export DISCORD_TOKEN="YOUR_DISCORD_BOT_TOKEN"
 export DISCORD_GUILD_ID="OPTIONAL_DEFAULT_SERVER_ID"
+export DISCORD_SERVER_MEMBERS_INTENT=true
 export SPRING_PROFILES_ACTIVE=http
 ```
 
@@ -53,6 +66,7 @@ docker run -d -i \
   -e SPRING_PROFILES_ACTIVE \
   -e DISCORD_TOKEN \
   -e DISCORD_GUILD_ID \
+  -e DISCORD_SERVER_MEMBERS_INTENT \
   saseq/discord-mcp:latest
 ```
 
@@ -79,6 +93,7 @@ cat > .env <<EOF
 SPRING_PROFILES_ACTIVE=http
 DISCORD_TOKEN=<YOUR_DISCORD_BOT_TOKEN>
 DISCORD_GUILD_ID=<OPTIONAL_DEFAULT_SERVER_ID>
+DISCORD_SERVER_MEMBERS_INTENT=true
 EOF
 ```
 

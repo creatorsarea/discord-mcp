@@ -3,6 +3,7 @@ package dev.saseq.services;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
+import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,7 +48,10 @@ public class DiscordService {
         String serverName = guild.getName();
         String serverId = guild.getId();
         Member owner = guild.retrieveOwner().complete();
-        int totalMembers = guild.getMemberCount();
+        // The cached count is only kept up to date with the Server Members intent.
+        int totalMembers = jda.getGatewayIntents().contains(GatewayIntent.GUILD_MEMBERS)
+                ? guild.getMemberCount()
+                : guild.retrieveMetaData().complete().getApproximateMembers();
         int textChannelCount = guild.getTextChannels().size();
         int voiceChannelCount = guild.getVoiceChannels().size();
         int categoryCount = guild.getCategories().size();

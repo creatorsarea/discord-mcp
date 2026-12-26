@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageReference;
 import net.dv8tion.jda.api.entities.MessageType;
 import net.dv8tion.jda.api.entities.User;
+import net.dv8tion.jda.api.requests.GatewayIntent;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Value;
@@ -78,7 +79,7 @@ public class UserService {
             name = username.substring(0, idx);
             discriminatorLocal = username.substring(idx + 1);
         }
-        List<Member> members = guild.getMemberCache().getElementsByUsername(name, true);
+        List<Member> members = findMembersByUsername(guild, name);
         if (discriminatorLocal != null) {
             final String finalDiscriminator = discriminatorLocal;
             members = members.stream()
@@ -360,6 +361,16 @@ public class UserService {
         } catch (RuntimeException ex) {
             return null;
         }
+    }
+
+    private List<Member> findMembersByUsername(Guild guild, String username) {
+        if (jda.getGatewayIntents().contains(GatewayIntent.GUILD_MEMBERS)) {
+            return guild.getMemberCache().getElementsByUsername(username, true);
+        }
+        // Without the Server Members intent the cache is mostly empty, so ask Discord instead.
+        return guild.retrieveMembersByPrefix(username, 100).get().stream()
+                .filter(m -> m.getUser().getName().equalsIgnoreCase(username))
+                .toList();
     }
 
     private Member retrieveMemberById(Guild guild, String userId, boolean refresh) {

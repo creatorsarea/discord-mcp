@@ -64,18 +64,22 @@ public class DiscordMcpConfig {
     }
 
     @Bean
-    public JDA jda(@Value("${DISCORD_TOKEN:}") String token) throws InterruptedException {
+    public JDA jda(@Value("${DISCORD_TOKEN:}") String token,
+                   @Value("${DISCORD_SERVER_MEMBERS_INTENT:true}") boolean serverMembersIntent) throws InterruptedException {
         if (token == null || token.isEmpty()) {
             System.err.println("ERROR: The environment variable DISCORD_TOKEN is not set. Please set it to run the application properly.");
             System.exit(1);
         }
         try {
-            return JDABuilder.createDefault(token)
-                    .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.GUILD_VOICE_STATES, GatewayIntent.SCHEDULED_EVENTS)
-                    .setMemberCachePolicy(MemberCachePolicy.ALL)
-                    .setChunkingFilter(ChunkingFilter.ALL)
-                    .build()
-                    .awaitReady();
+            JDABuilder builder = JDABuilder.createDefault(token)
+                    .enableIntents(GatewayIntent.GUILD_VOICE_STATES, GatewayIntent.SCHEDULED_EVENTS);
+            if (serverMembersIntent) {
+                // Caching the full member list requires the privileged Server Members intent.
+                builder.enableIntents(GatewayIntent.GUILD_MEMBERS)
+                        .setMemberCachePolicy(MemberCachePolicy.ALL)
+                        .setChunkingFilter(ChunkingFilter.ALL);
+            }
+            return builder.build().awaitReady();
         } catch (RuntimeException e) {
             // In the default stdio transport, logback writes only to a file so stdout stays a clean
             // MCP channel. That makes a startup failure here invisible to the MCP client, which just
@@ -106,7 +110,8 @@ public class DiscordMcpConfig {
         } else if (lower.contains("intent") || lower.contains("4014")) {
             System.err.println("  Likely cause: a privileged gateway intent is not enabled for this bot.");
             System.err.println("  Fix: in the Discord Developer Portal (Bot -> Privileged Gateway Intents), enable");
-            System.err.println("       'Server Members Intent' (GUILD_MEMBERS).");
+            System.err.println("       'Server Members Intent' (GUILD_MEMBERS), or set DISCORD_SERVER_MEMBERS_INTENT=false");
+            System.err.println("       to run without it.");
         }
         System.err.println("  Details: " + details);
     }

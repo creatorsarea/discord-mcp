@@ -26,6 +26,7 @@ There are no automated tests or lint tools configured in this project.
 |---|---|---|
 | `DISCORD_TOKEN` | Yes | Discord bot token — app fails to start without it |
 | `DISCORD_GUILD_ID` | No | Default guild; tools accept per-call `guildId` that falls back to this |
+| `DISCORD_SERVER_MEMBERS_INTENT` | No | `true` by default; `false` runs without the privileged Server Members intent (no full member cache, name lookups go through Discord) |
 | `SPRING_PROFILES_ACTIVE` | No | Set to `http` for streamable HTTP transport; defaults to stdio |
 
 ## Architecture
